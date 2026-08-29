@@ -1,21 +1,22 @@
 import os
-import uvicorn
+from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 
-# 1. Import the existing FastAPI application instance
+# Import the FastAPI app
 from api.main import app
 
-# 2. Resolve absolute path to the dashboard directory
 DASHBOARD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dashboard")
 
-# 3. Mount dashboard frontend if the directory exists
 if os.path.exists(DASHBOARD_DIR):
-    app.mount("/", StaticFiles(directory=DASHBOARD_DIR, html=True), name="dashboard")
-else:
-    print(f"[Warning] Dashboard directory not found at: {DASHBOARD_DIR}")
+    # Mount static assets (CSS, JS, images)
+    app.mount("/static", StaticFiles(directory=DASHBOARD_DIR), name="static")
 
-# 4. Local execution runner
+    @app.get("/")
+    async def serve_index():
+        index_file = os.path.join(DASHBOARD_DIR, "index.html")
+        return FileResponse(index_file)
+
 if __name__ == "__main__":
-    print("[Starting] VARUNA-AI Severe Weather Nowcasting Engine & Dashboard...")
-    port = int(os.environ.get("PORT", 8000))
-    uvicorn.run("run_server:app", host="0.0.0.0", port=port, reload=True)
+    import uvicorn
+    uvicorn.run("run_server:app", host="0.0.0.0", port=8000, reload=True)
