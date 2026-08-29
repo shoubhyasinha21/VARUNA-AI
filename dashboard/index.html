@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VARUNA-AI // Hyper-Local Early Warning Command Center</title>
+    
+    <!-- Leaflet GIS Engine -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- Typography & Stylesheet -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-layout">
+        <!-- Far Left Navigation Sidebar -->
+        <aside class="nav-sidebar">
+            <div class="brand-box">
+                <div class="brand-avatar">V</div>
+                <div class="brand-text">
+                    <span class="brand-title">VARUNA-AI</span>
+                    <span class="brand-sub">NOWCAST INTELLIGENCE</span>
+                </div>
+            </div>
+
+            <div class="pipeline-pill">
+                <span class="pulse-dot"></span> LIVE PIPELINE
+            </div>
+
+            <!-- Left Navigation Buttons -->
+            <nav class="nav-menu">
+                <button class="nav-item active" id="btn-tab-risk" onclick="switchView('tab-risk')">
+                    <span class="nav-icon">🌐</span> Risk Map
+                </button>
+                <button class="nav-item" id="btn-tab-xai" onclick="switchView('tab-xai')">
+                    <span class="nav-icon">⚡</span> ML Features (XAI)
+                </button>
+                <button class="nav-item" id="btn-tab-telemetry" onclick="switchView('tab-telemetry')">
+                    <span class="nav-icon">🛰️</span> MOSDAC & IMDAA
+                </button>
+                <button class="nav-item" id="btn-tab-feedback" onclick="switchView('tab-feedback')">
+                    <span class="nav-icon">💬</span> Citizen Feedback
+                </button>
+                <button class="nav-item alert-nav" id="btn-tab-alerts" onclick="switchView('tab-alerts')">
+                    <span class="nav-icon">⚠️</span> Disaster Alerts
+                    <span class="alert-count">3</span>
+                </button>
+            </nav>
+
+            <div class="nav-footer">
+                <div class="system-tag">SIH 2026 // PROTOTYPE</div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Top Header -->
+            <header class="top-header">
+                <div class="header-left">
+                    <div class="sub-header-tag">MULTI-MODAL EARLY WARNING GRID • INDIA</div>
+                    <h1 class="main-heading">Hyper-Local Early Warning Command Center</h1>
+                </div>
+                <div class="header-right">
+                    <div class="status-badge">
+                        <span class="status-dot"></span> GRID CONNECTED
+                    </div>
+                    <button class="btn btn-refresh" id="refreshBtn" onclick="triggerLiveInference()">
+                        <span id="refreshIcon">🔄</span> <span id="refreshText">Refresh Pipeline</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Region Selector Banner -->
+            <div class="region-banner">
+                <div class="region-info">
+                    <span class="loc-pin">📍</span>
+                    <div>
+                        <span class="region-label">MONITORED HAZARD REGION</span>
+                        <h3 id="currentRegionTitle" class="region-name">Kedarnath-Chamoli Catchment — Uttarakhand</h3>
+                    </div>
+                </div>
+                <div class="region-dropdown-box">
+                    <select id="regionSelect" class="region-dropdown" onchange="changeRegion()">
+                        <optgroup label="🏔️ Himalayan Cloudburst & Flash Flood Corridors">
+                            <option value="uttarakhand">Kedarnath - Chamoli Catchment (Uttarakhand)</option>
+                            <option value="amarnath">Baltal - Amarnath Valley (Jammu & Kashmir)</option>
+                            <option value="leh">Leh - Ladakh Cold Desert Basin (Ladakh)</option>
+                            <option value="lahaul">Kullu - Lahaul Valley (Himachal Pradesh)</option>
+                            <option value="kinnaur">Kinnaur - Sutlej Canyon (Himachal Pradesh)</option>
+                            <option value="sikkim">Teesta Basin & Chungthang (Sikkim / GLOF)</option>
+                        </optgroup>
+                        <optgroup label="🌊 Major Riverine & Flash Flood Basins">
+                            <option value="cuttack">Cuttack (Mahanadi River Basin — Odisha)</option>
+                            <option value="kaziranga">Kaziranga - Brahmaputra Floodplain (Assam)</option>
+                            <option value="patna">Patna - Kosi Confluence (Bihar)</option>
+                            <option value="durgapur">Damodar Valley Catchment (West Bengal / Jharkhand)</option>
+                        </optgroup>
+                        <optgroup label="⛰️ Western Ghats Landslide & Debris Flow Belts">
+                            <option value="wayanad">Wayanad - Meppadi Slopes (Kerala)</option>
+                            <option value="idukki">Idukki - Munnar High Ranges (Kerala)</option>
+                            <option value="chiplun">Chiplun - Vashishti Basin (Konkan, Maharashtra)</option>
+                            <option value="kodagu">Kodagu Catchment (Karnataka)</option>
+                        </optgroup>
+                        <optgroup label="🌪️ Coastal Storm Surge & Urban Inundation Mesh">
+                            <option value="mumbai">Mumbai Coastal & Mithi Basin (Maharashtra)</option>
+                            <option value="chennai">Chennai - Adyar & Cooum Catchment (Tamil Nadu)</option>
+                        </optgroup>
+                    </select>
+                    <span class="timestamp" id="lastUpdated">Live Ingest: Just Now</span>
+                </div>
+            </div>
+
+            <!-- TAB 1: MAIN RISK MAP VIEW -->
+            <div id="tab-risk" class="tab-panel active">
+                <div class="cards-grid">
+                    <!-- Gauge & Multi-Task Breakdown Card -->
+                    <div class="command-card">
+                        <div class="card-head">
+                            <div>
+                                <span class="card-tag">ML RISK INFERENCE</span>
+                                <h2 class="card-title">Community Risk Index</h2>
+                            </div>
+                            <span class="badge-tag">XGB + ConvLSTM</span>
+                        </div>
+
+                        <div class="gauge-section">
+                            <div class="radial-gauge">
+                                <svg viewBox="0 0 100 100" class="gauge-svg">
+                                    <circle class="gauge-bg" cx="50" cy="50" r="42"></circle>
+                                    <circle id="gaugeProgress" class="gauge-bar" cx="50" cy="50" r="42"></circle>
+                                </svg>
+                                <div class="gauge-center">
+                                    <span class="gauge-score" id="riskScore">78</span>
+                                    <span class="gauge-sub">/ 100</span>
+                                </div>
+                            </div>
+
+                            <div class="gauge-meta">
+                                <span id="severityPill" class="pill pill-high">CRITICAL SEVERITY</span>
+                                <h4 class="gauge-desc" id="gaugeHeading">Explosive Convective Updraft</h4>
+                                <p class="gauge-subtext">Multi-task joint inference over INSAT IWV, IMDAA CAPE/CIN, and CartoDEM slope channels.</p>
+                                
+                                <div class="conf-bar-box">
+                                    <div class="conf-labels">
+                                        <span>Model Confidence</span>
+                                        <span id="confidenceVal">94.8%</span>
+                                    </div>
+                                    <div class="conf-track">
+                                        <div class="conf-fill" id="confFill" style="width: 94.8%;"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Multi-Task Probabilities Section -->
+                        <div class="multi-task-breakdown">
+                            <div class="task-row">
+                                <div class="task-info">
+                                    <span>Cloudburst Risk (IWV Convergence)</span>
+                                    <strong id="cbVal" class="text-red">82.4%</strong>
+                                </div>
+                                <div class="task-track"><div id="cbBar" class="task-fill fill-red" style="width: 82.4%;"></div></div>
+                            </div>
+                            <div class="task-row">
+                                <div class="task-info">
+                                    <span>Flash Flood / Catchment Inundation</span>
+                                    <strong id="ffVal" class="text-orange">74.6%</strong>
+                                </div>
+                                <div class="task-track"><div id="ffBar" class="task-fill fill-orange" style="width: 74.6%;"></div></div>
+                            </div>
+                            <div class="task-row">
+                                <div class="task-info">
+                                    <span>Severe Convective Thunderstorm</span>
+                                    <strong id="tsVal" class="text-yellow">68.0%</strong>
+                                </div>
+                                <div class="task-track"><div id="tsBar" class="task-fill fill-yellow" style="width: 68.0%;"></div></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Telemetry & Dispatch Card -->
+                    <div class="command-card">
+                        <div class="card-head">
+                            <div>
+                                <span class="card-tag">DATA INGESTION MESH</span>
+                                <h2 class="card-title">Precursor Signatures & Telemetry</h2>
+                            </div>
+                            <span class="badge-icon">📡</span>
+                        </div>
+
+                        <div class="metrics-grid">
+                            <div class="metric-tile">
+                                <span class="m-label">Integrated Water Vapor (IWV)</span>
+                                <div class="m-value" id="mIWV">58.4 <small>kg/m²</small></div>
+                                <span class="m-status text-red">▲ Rapid Accumulation</span>
+                            </div>
+                            <div class="metric-tile">
+                                <span class="m-label">Convective Energy (CAPE)</span>
+                                <div class="m-value" id="mCAPE">2,850 <small>J/kg</small></div>
+                                <span class="m-status text-red">Breached CIN Barrier</span>
+                            </div>
+                            <div class="metric-tile">
+                                <span class="m-label">CTT Drop Rate (Updraft)</span>
+                                <div class="m-value" id="mCTT">-28.5 <small>K/hr</small></div>
+                                <span class="m-status text-orange">Explosive Cooling</span>
+                            </div>
+                            <div class="metric-tile">
+                                <span class="m-label">Catchment Slope Drainage</span>
+                                <div class="m-value" id="mSlope">34.2°</div>
+                                <span class="m-status text-blue">High Runoff Velocity</span>
+                            </div>
+                        </div>
+
+                        <div class="dispatch-container">
+                            <button class="btn btn-emergency" id="broadcastBtn" onclick="dispatchAlerts()">
+                                🚨 Broadcast SMS/Email & Local Voice Advisory
+                            </button>
+                            <div id="dispatchLogs" class="dispatch-result-box" style="display: none;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- GIS Map Radar -->
+                <div class="spatial-section">
+                    <div class="spatial-header">
+                        <div>
+                            <span class="card-tag">SPATIAL RADAR • GIS TELEMETRY</span>
+                            <h2 class="spatial-title" id="spatialTitle">Hyper-Local Spatial Grid: Kedarnath-Chamoli Catchment — Uttarakhand</h2>
+                        </div>
+                        <button class="btn-outline" onclick="recenterMap()">Recenter Coordinates ⌖</button>
+                    </div>
+                    <div class="map-container">
+                        <div id="map"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: ML FEATURES (XAI) VIEW -->
+            <div id="tab-xai" class="tab-panel">
+                <div class="command-card">
+                    <div class="card-head">
+                        <div>
+                            <span class="card-tag">EXPLAINABLE AI (XAI)</span>
+                            <h2 class="card-title">Atmospheric Precursor Gradient Attributions</h2>
+                        </div>
+                        <span class="badge-tag">Integrated Gradients</span>
+                    </div>
+                    <p class="tab-desc">
+                        Gradient-based saliency mapping calculates which atmospheric parameter contributed most to triggering the extreme hazard classification.
+                    </p>
+                    <div class="metrics-grid">
+                        <div class="metric-tile">
+                            <span class="m-label">Integrated Water Vapor (IWV) Weight</span>
+                            <div class="m-value text-blue" id="xai-iwv">0.440</div>
+                            <span class="m-status text-red">Primary Driving Precursor</span>
+                        </div>
+                        <div class="metric-tile">
+                            <span class="m-label">Cloud Top Cooling (CTT Drop)</span>
+                            <div class="m-value text-orange" id="xai-ctt">0.320</div>
+                            <span class="m-status text-orange">Strong Updraft Saliency</span>
+                        </div>
+                        <div class="metric-tile">
+                            <span class="m-label">Thermodynamic CAPE/CIN Ratio</span>
+                            <div class="m-value" id="xai-cape">0.140</div>
+                            <span class="m-status text-blue">Latent Instability Present</span>
+                        </div>
+                        <div class="metric-tile">
+                            <span class="m-label">Topographical Slope Factor</span>
+                            <div class="m-value text-blue" id="xai-slope">0.100</div>
+                            <span class="m-status text-blue">Hydrological Convergence</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: SATELLITE & IMDAA VIEW -->
+            <div id="tab-telemetry" class="tab-panel">
+                <div class="command-card">
+                    <div class="card-head">
+                        <div>
+                            <span class="card-tag">INGESTION CHANNELS</span>
+                            <h2 class="card-title">Live Satellite & Reanalysis Feeds</h2>
+                        </div>
+                        <span class="badge-tag">ISRO MOSDAC + NCMRWF</span>
+                    </div>
+                    <div class="metrics-grid">
+                        <div class="metric-tile">
+                            <span class="m-label">INSAT-3D/3DR TIR1 (10.8 µm)</span>
+                            <div class="m-value">208.2 <small>K</small></div>
+                            <span class="m-status text-blue">Overshooting Cloud Tops Active</span>
+                        </div>
+                        <div class="metric-tile">
+                            <span class="m-label">INSAT-3D WV (6.8 µm)</span>
+                            <div class="m-value">54.8 <small>kg/m²</small></div>
+                            <span class="m-status text-red">Tropospheric Moisture Surge</span>
+                        </div>
+                        <div class="metric-tile">
+                            <span class="m-label">IMDAA Bulk Wind Shear (0-6km)</span>
+                            <div class="m-value">22.4 <small>m/s</small></div>
+                            <span class="m-status text-orange">High Multicellular Organization</span>
+                        </div>
+                        <div class="metric-tile">
+                            <span class="m-label">CartoDEM Slope Velocity Gradient</span>
+                            <div class="m-value">38.7°</div>
+                            <span class="m-status text-red">Extreme Drainage Channeling</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: CITIZEN FEEDBACK VIEW -->
+            <div id="tab-feedback" class="tab-panel">
+                <div class="command-card">
+                    <div class="card-head">
+                        <div>
+                            <span class="card-tag">COMMUNITY GROUND TRUTH</span>
+                            <h2 class="card-title">Citizen & First-Responder Ground Verification</h2>
+                        </div>
+                    </div>
+                    <p class="tab-desc">
+                        Report ground rainfall observations to calibrate deep learning confidence parameters in real time.
+                    </p>
+                    <div class="feedback-inner">
+                        <div class="star-group" id="starRating">
+                            <span class="star" data-value="1">★</span>
+                            <span class="star" data-value="2">★</span>
+                            <span class="star" data-value="3">★</span>
+                            <span class="star" data-value="4">★</span>
+                            <span class="star" data-value="5">★</span>
+                        </div>
+                        <div class="feedback-input-row">
+                            <input type="text" id="feedbackComment" class="feedback-input" placeholder="Enter ground observations (e.g. cloudburst started, stream overflowing)..." />
+                            <button class="btn btn-success" onclick="submitFeedback()">Submit Calibration</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 5: DISASTER ALERTS VIEW -->
+            <div id="tab-alerts" class="tab-panel">
+                <div class="command-card">
+                    <div class="card-head">
+                        <div>
+                            <span class="card-tag">ACTIVE DISPATCHES</span>
+                            <h2 class="card-title">NDMA & State Emergency Operation Center Broadcasts</h2>
+                        </div>
+                        <span class="badge-tag" style="background: rgba(255, 51, 102, 0.2); color: #ff3366;">ACTIVE WARNING SYSTEM</span>
+                    </div>
+                    <div class="alerts-list">
+                        <div class="metric-tile alert-tile-red">
+                            <span class="m-label">ACTIVE WARNING // CRITICAL CLOUDBURST SECTOR</span>
+                            <div class="m-value" style="font-size: 1.05rem;" id="alertHeadline">Kedarnath-Chamoli Catchment (Uttarakhand)</div>
+                            <span class="m-status text-red" id="alertSubline">Action: Immediate evacuation of low-lying riverbeds. Lead Time: 2h to 6h</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Application Script -->
+    <script src="app.js"></script>
+</body>
+</html>
