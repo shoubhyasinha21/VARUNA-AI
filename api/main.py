@@ -226,32 +226,47 @@ def trigger_alert(req: AlertTriggerRequest):
         "audio_lang": req.local_language,
         "broadcast_status": "Authenticated and Broadcasted to Emergency Mesh."
     }
-
-@app.post("/api/v1/feedback")
-def submit_feedback(feedback: FeedbackRequest):
+@app.get("/api/v1/feedback/all")
+def get_all_feedback(limit: int = 50):
     """
-    Ingests observations and saves them directly to PostgreSQL if DATABASE_URL is present.
+    Retrieves the most recent citizen feedback entries from the PostgreSQL database.
     """
     conn = get_db_connection()
-    if conn:
-        try:
-            cursor = conn.cursor()
-            cursor.execute(
-                "INSERT INTO citizen_feedback (region, rating, comments) VALUES (%s, %s, %s);",
-                (feedback.region, feedback.rating, feedback.comments)
-            )
-            conn.commit()
-            cursor.close()
-            conn.close()
-            return {
-                "status": "success",
-                "message": "Feedback permanently stored in cloud database."
+    if not conn:
+        raise HTTPException(
+            status_code=503,
+            detail="Database connection not available or DATABASE_URL not set."
+        )
+    
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT id, region, rating, comments, created_at 
+            FROM citizen_feedback 
+            ORDER BY created_at DESC 
+            LIMIT %s;
+            """,
+            (limit,)
+        )
+        rows = cursor.fetchall()
+        cursor.close()
+        conn.close()
+
+        feedback_list = [
+            {
+                "id": row[0],
+                "region": row[1],
+                "rating": row[2],
+                "comments": row[3],
+                "created_at": row[4].strftime("%Y-%m-%d %H:%M:%S") if row[4] else None
             }
-        except Exception as e:
-            return {
-                "status": "warning",
-                "message": f"Database write failed, logged to console: {str(e)}"
-            }
+            for row in rows
+        ]
+        return {"status": "success", "total": len(feedback_list), "data": feedback_list}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Database query error: {str(e)}")
+
 
     # Fallback log if no database is connected
     print(f"\n[CITIZEN FEEDBACK LOGGED]")
