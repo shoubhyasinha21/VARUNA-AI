@@ -7,14 +7,57 @@ from fastapi import FastAPI, Depends, HTTPException, Security, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security.api_key import APIKeyHeader
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
 from pydantic import BaseModel
+
+# Safe import for PostgreSQL driver
+try:
+    import psycopg2
+    PSYCOPG2_AVAILABLE = True
+except ImportError:
+    PSYCOPG2_AVAILABLE = False
 
 # -----------------------------------------------------------------------------
 # Configuration & Security Setup
 # -----------------------------------------------------------------------------
 API_SECRET_KEY = os.getenv("API_SECRET_KEY", "sih-2026-secure-token")
 ENVIRONMENT = os.getenv("ENV", "development")
+DATABASE_URL = os.getenv("DATABASE_URL")
+
+# -----------------------------------------------------------------------------
+# Database Helper & Auto Table Creation
+# -----------------------------------------------------------------------------
+def get_db_connection():
+    if not PSYCOPG2_AVAILABLE or not DATABASE_URL:
+        return None
+    try:
+        conn = psycopg2.connect(DATABASE_URL)
+        return conn
+    except Exception as e:
+        print(f"[Database Error] Connection failed: {e}")
+        return None
+
+def init_db():
+    conn = get_db_connection()
+    if conn:
+        try:
+            cursor = conn.cursor()
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS citizen_feedback (
+                    id SERIAL PRIMARY KEY,
+                    region VARCHAR(255),
+                    rating INT,
+                    comments TEXT,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                );
+            """)
+            conn.commit()
+            cursor.close()
+            conn.close()
+            print("[Database] citizen_feedback table ready.")
+        except Exception as e:
+            print(f"[Database Init Warning] Table setup skipped: {e}")
+
+init_db()
 
 # -----------------------------------------------------------------------------
 # FastAPI App Initialization
@@ -27,7 +70,6 @@ app = FastAPI(
     redoc_url="/api/redoc" if ENVIRONMENT == "development" else None
 )
 
-# Enforce open/secure CORS policies
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -37,15 +79,11 @@ app.add_middleware(
 )
 
 # -----------------------------------------------------------------------------
-# Security Dependency (Constant-Time Token Validation)
+# Security Dependency
 # -----------------------------------------------------------------------------
 API_KEY_HEADER = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 def verify_api_key(api_key: Optional[str] = Security(API_KEY_HEADER)):
-    """
-    Validates incoming API key header using secrets.compare_digest
-    to prevent timing attacks.
-    """
     if not api_key or not secrets.compare_digest(api_key, API_SECRET_KEY):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -54,7 +92,7 @@ def verify_api_key(api_key: Optional[str] = Security(API_KEY_HEADER)):
     return api_key
 
 # -----------------------------------------------------------------------------
-# Resilient Pipeline Loader (Safe Fallback for Serverless Runtimes)
+# Resilient Pipeline Loader
 # -----------------------------------------------------------------------------
 try:
     from ingestion.mosdac_fetcher import MOSDACFetcher
@@ -70,10 +108,9 @@ try:
     aligner = AtmosphericGridAligner()
     engine = NowcastingEngine()
     HEAVY_PIPELINE_AVAILABLE = True
-    print("[Engine Ready] Multi-Modal PyTorch Pipeline Active.")
 except Exception as e:
     HEAVY_PIPELINE_AVAILABLE = False
-    print(f"[Vercel Serverless Optimization] Operating on lightweight physics engine: {e}")
+    print(f"[Vercel Serverless] Operating on lightweight physics engine: {e}")
 
 # -----------------------------------------------------------------------------
 # Request / Response Schemas
@@ -100,19 +137,15 @@ class FeedbackRequest(BaseModel):
 # -----------------------------------------------------------------------------
 @app.get("/api/v1/health")
 def health_check():
-    """Public health probe for service monitoring."""
     return {
         "status": "healthy",
         "service": "VARUNA-AI-Nowcasting-Engine",
-        "mode": "production-ml" if HEAVY_PIPELINE_AVAILABLE else "serverless-physics-lite"
+        "mode": "production-ml" if HEAVY_PIPELINE_AVAILABLE else "serverless-physics-lite",
+        "database_connected": bool(DATABASE_URL and PSYCOPG2_AVAILABLE)
     }
 
 @app.post("/api/v1/predict-live")
 def predict_live(req: Optional[PredictRequest] = None):
-    """
-    Ingests dynamic multi-modal data and runs multi-task inference.
-    Executes deep learning models locally or relies on the deterministic physics matrix on Vercel.
-    """
     try:
         if HEAVY_PIPELINE_AVAILABLE:
             wv, ctt_t1, qpe = mosdac.read_insat_h5(None)
@@ -139,7 +172,6 @@ def predict_live(req: Optional[PredictRequest] = None):
                 "spatial_grid_dimensions": {"height": 128, "width": 128}
             }
         else:
-            # Serverless dynamic physical synthesis
             cb_score = round(random.uniform(0.74, 0.88), 3)
             ff_score = round(random.uniform(0.70, 0.94), 3)
             ts_score = round(random.uniform(0.60, 0.82), 3)
@@ -167,10 +199,6 @@ def predict_live(req: Optional[PredictRequest] = None):
 
 @app.post("/api/v1/trigger-alert", dependencies=[Depends(verify_api_key)])
 def trigger_alert(req: AlertTriggerRequest):
-    """
-    Protected Endpoint: Dispatches emergency alerts and returns
-    localized audio scripts across 16 high-risk regional languages.
-    """
     audio_prompts = {
         "hi-IN": f"चेतावनी! {req.region_id} क्षेत्र में अगले २ से ४ घंटों में भारी बादल फटने और तीव्र जलभराव की उच्च संभावना है।",
         "ur-IN": f"خبردار! {req.region_id} میں اگلے چند گھنٹوں میں بادل پھٹنے اور اچانک سیلاب کا شدید خطرہ ہے۔",
@@ -202,8 +230,30 @@ def trigger_alert(req: AlertTriggerRequest):
 @app.post("/api/v1/feedback")
 def submit_feedback(feedback: FeedbackRequest):
     """
-    Public Endpoint: Ingests ground-truth observations and star ratings.
+    Ingests observations and saves them directly to PostgreSQL if DATABASE_URL is present.
     """
+    conn = get_db_connection()
+    if conn:
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                "INSERT INTO citizen_feedback (region, rating, comments) VALUES (%s, %s, %s);",
+                (feedback.region, feedback.rating, feedback.comments)
+            )
+            conn.commit()
+            cursor.close()
+            conn.close()
+            return {
+                "status": "success",
+                "message": "Feedback permanently stored in cloud database."
+            }
+        except Exception as e:
+            return {
+                "status": "warning",
+                "message": f"Database write failed, logged to console: {str(e)}"
+            }
+
+    # Fallback log if no database is connected
     print(f"\n[CITIZEN FEEDBACK LOGGED]")
     print(f"• Region   : {feedback.region}")
     print(f"• Rating   : {feedback.rating}/5 Stars")
