@@ -45,7 +45,7 @@ VARUNA-AI is anchored on three physical atmospheric pillars and topographic hydr
 
 VARUNA-AI uses a **Multi-Task Learning (MTL) Spatiotemporal UNet** with shared feature encoders and task-specific decoders:
 <div align="center">
-  <img src="assests/mermaid-diagram-2026-08-30-180702.png" alt="Multi-Task DL Architecture" width="750"/>
+  <img src="assests/mermaid-diagram-2026-08-31-003123.png" alt="Multi-Task DL Architecture" width="750"/>
 </div>
 
 ### Combined Focal & Soft-Dice Loss Formulation
