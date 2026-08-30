@@ -30,30 +30,9 @@ Operational Numerical Weather Prediction (NWP) frameworks (such as WRF and GFS) 
 ## 🔬 Physics-Informed Atmospheric Triad
 
 VARUNA-AI is anchored on three physical atmospheric pillars and topographic hydrodynamics:
-┌────────────────────────────────────────┐
-              │          CONVECTIVE NOWCASTING         │
-              └───────────────────┬────────────────────┘
-                                  │
-     ┌────────────────────────────┼────────────────────────────┐
-     │                            │                            │
-     ▼                            ▼                            ▼
-┌──────────────────┐        ┌──────────────────┐        ┌──────────────────┐
-│  MOISTURE (Fuel) │        │ INSTABILITY(Load)│        │ KINEMATICS(Lift) │
-├──────────────────┤        ├──────────────────┤        ├──────────────────┤
-│ INSAT-3D/3DR WV  │        │ IMDAA CAPE/CIN   │        │ INSAT-3D/3DR TIR │
-│ Integrated Water │        │ Convective Avail.│        │ Cloud Top Temp   │
-│ Vapor (IWV) Peak │        │ Potential Energy │        │ Drop Rate (CTT)  │
-└────────┬─────────┘        └────────┬─────────┘        └────────┬─────────┘
-│                           │                           │
-└─────────────────────┬─────┴───────────────────────────┘
-▼
-┌─────────────────────┐
-│ TOPOGRAPHY (Vector) │
-├─────────────────────┤
-│ CartoDEM (30m)      │
-│ Slope (∇z) & Aspect │
-└─────────────────────┘
-
+  <div align="center">
+  <img src="assests/mermaid-diagram-2026-08-30-180702.png" alt="Physics-Informed Atmospheric Triad" width="750"/>
+</div>
 
 1. **Moisture Convergence (The Fuel):** Derived from INSAT-3D/3DR Water Vapor ($6.8\,\mu\text{m}$) channels to detect boundary-layer moisture surges ($>55\text{ kg/m}^2$).
 2. **Atmospheric Instability (The Energy):** IMDAA reanalysis thermodynamic soundings track $\text{CAPE} > 2500\text{ J/kg}$ and eroded $\text{CIN} < 30\text{ J/kg}$.
@@ -131,31 +110,33 @@ The platform monitors critical hazard corridors with localized coordinates and m
 
 ## 📂 Project Structure
 
+```text
 VARUNA-AI/
 ├── dashboard/
-│   ├── index.html          # Glassmorphic early warning command UI
-│   ├── style.css           # Weather-radar CSS theme & animations
-│   └── app.js              # State engine, GIS rendering, and live stream
+│   ├── index.html           # Glassmorphic early warning command UI
+│   ├── style.css            # Weather-radar CSS theme & animations
+│   └── app.js               # State engine, GIS rendering, and live stream
 ├── ingestion/
-│   ├── init.py
-│   └── mosdac_fetcher.py   # Satellite & reanalysis data ingestion pipelines
+│   ├── __init__.py
+│   └── mosdac_fetcher.py    # Satellite & reanalysis data ingestion pipelines
 ├── models/
-│   ├── init.py
+│   ├── __init__.py
 │   ├── spatiotemporal_unet.py # Multi-Task UNet model architecture
-│   ├── loss_functions.py   # Combined Focal + Soft Dice Loss
-│   └── explainability.py   # Gradient-based XAI attribution
+│   ├── loss_functions.py    # Combined Focal + Soft Dice Loss
+│   └── explainability.py    # Gradient-based XAI attribution
 ├── pipeline/
-│   ├── init.py
-│   ├── inference_engine.py # Sub-second multi-task inference runner
-│   └── alert_dispatcher.py # Priority alerting & audio broadcast logic
+│   ├── __init__.py
+│   ├── inference_engine.py  # Sub-second multi-task inference runner
+│   └── alert_dispatcher.py  # Priority alerting & audio broadcast logic
 ├── notebooks/
-│   └── train_eval_mtl.py   # Model training & synthetic benchmark script
+│   └── train_eval_mtl.py    # Model training & synthetic benchmark script
 ├── tests/
-│   └── test_pipeline.py    # Automated test cases
-├── requirements.txt        # Production dependencies
-├── run_server.py           # FastAPI application entry point
-├── .gitignore              # Git exclusion rules
-└── README.md               # Project documentation
+│   └── test_pipeline.py     # Automated test cases
+├── requirements.txt         # Production dependencies
+├── run_server.py            # FastAPI application entry point
+├── .gitignore               # Git exclusion rules
+└── README.md                # Project documentation
+```
 
 
 ---
