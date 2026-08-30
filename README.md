@@ -44,27 +44,9 @@ VARUNA-AI is anchored on three physical atmospheric pillars and topographic hydr
 ## 🧠 Deep Learning Architecture
 
 VARUNA-AI uses a **Multi-Task Learning (MTL) Spatiotemporal UNet** with shared feature encoders and task-specific decoders:
-
-[ 8-Channel Dynamic Ingestion Tensor ]
-(IWV, TIR1, CAPE, CIN, U-Wind, V-Wind, QPE, CartoDEM Slope)
-│
-▼
-[ Shared Spatiotemporal Encoder ]
-(DoubleConv + Residual Downsampling)
-│
-▼
-[ Cross-Attention Bottleneck ]
-│
-▼
-[ Shared Feature Decoder Mesh ]
-(Skip-Connected Feature Reconstruction)
-│
-┌────────────────┼────────────────┐
-▼                ▼                ▼
-[ Head 1: CB ]   [ Head 2: FF ]   [ Head 3: TS ]
-Cloudburst       Flash Flood      Thunderstorm
-Probability      Inundation       Squall Risk
-
+<div align="center">
+  <img src="assests/mermaid-diagram-2026-08-30-180702.png" alt="Multi-Task DL Architecture" width="750"/>
+</div>
 
 ### Combined Focal & Soft-Dice Loss Formulation
 To counter extreme spatial class imbalance ($<2\%$ positive hazard pixels during rare cloudburst events), the network optimizes:
